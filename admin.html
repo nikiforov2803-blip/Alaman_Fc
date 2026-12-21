@@ -20,7 +20,6 @@ function msg(id,text,error=false){$(id).innerHTML=text?`<div class="status ${err
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function configured(){return SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 async function isAdmin(){const {data:{user}}=await db.auth.getUser();if(!user)return false;const {data,error}=await db.from('admins').select('user_id').eq('user_id',user.id).maybeSingle();return !!data&&!error}
-if(!configured()){
   msg('loginMsg','Не настроено подключение Supabase.',true);
   return;
  }
