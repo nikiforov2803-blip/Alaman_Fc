@@ -19,7 +19,23 @@ const $=id=>document.getElementById(id);
 function msg(id,text,error=false){$(id).innerHTML=text?`<div class="status ${error?'error':''}">${text}</div>`:''}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function configured(){return SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
-async function isAdmin(){const {data:{user}}=await db.auth.getUser();if(!user)return false;const {data,error}=await db.from('admins').select('user_id').eq('user_id',user.id).maybeSingle();return !!data&&!error}
+async function isAdmin(){
+ const {data:{user},error:userError}=await db.auth.getUser();
+
+ if(userError) return {ok:false,reason:userError.message};
+ if(!user) return {ok:false,reason:'Пользователь не найден'};
+
+ const {data,error}=await db
+  .from('admins')
+  .select('user_id')
+  .eq('user_id',user.id)
+  .maybeSingle();
+
+ if(error) return {ok:false,reason:'Ошибка admins: '+error.message};
+ if(!data) return {ok:false,reason:'UID не найден: '+user.id};
+
+ return {ok:true};
+}
 async function boot(){
  if(!configured()) return;
  db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
@@ -41,7 +57,18 @@ async function boot(){
   }
  });
 }
-async function showApp(){if(!await isAdmin()){await db.auth.signOut();msg('loginMsg','Для этого аккаунта нет прав администратора. Доступ закрыт.',true);return} $('login').classList.add('hidden');$('app').classList.remove('hidden');await refreshAll()}
+async function showApp(){
+ const check=await isAdmin();
+
+ if(!check.ok){
+  msg('loginMsg',esc(check.reason),true);
+  return;
+ }
+
+ $('login').classList.add('hidden');
+ $('app').classList.remove('hidden');
+ await refreshAll();
+}
 $('forgotLink').onclick=async e=>{e.preventDefault();if(!configured())return;const email=$('email').value.trim();if(!email){msg('loginMsg','Сначала введи свой email в поле EMAIL, затем нажми «Забыли пароль?».',true);return}db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});msg('loginMsg',error?esc(error.message):'Письмо для смены пароля отправлено. Открой его и перейди по ссылке.',!!error)};
 $('resetForm').onsubmit=async e=>{e.preventDefault();const p=$('newPassword').value,c=$('confirmPassword').value;if(p.length<8){msg('resetMsg','Пароль должен содержать минимум 8 символов.',true);return}if(p!==c){msg('resetMsg','Пароли не совпадают.',true);return}const {error}=await db.auth.updateUser({password:p});if(error){msg('resetMsg',esc(error.message),true);return}msg('resetMsg','Пароль успешно изменён. Теперь войди с новым паролем.');$('resetPanel').classList.add('hidden');$('login').classList.remove('hidden');history.replaceState(null,'',location.pathname)};
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();if(!configured()){msg('loginMsg','Не настроено подключение Supabase.',true);return}db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error){msg('loginMsg',esc(error.message),true);return}await showApp()});
