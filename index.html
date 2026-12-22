@@ -141,7 +141,86 @@ nav?.querySelectorAll("a").forEach(link => link.addEventListener("click", () => 
   toggle?.setAttribute("aria-expanded", "false");
   if (toggle) toggle.textContent = "☰";
 }));
+</script>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = 'https://glixgfyzepgmiscugacy.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_jCFBnu17_ctkrreKU8bxdg_y37Qf91K';
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+async function loadRoster() {
+  const grid = document.getElementById('rosterGrid');
+  if (!grid) return;
+
+  grid.textContent = 'Загружаем состав...';
+
+  const { data, error } = await supabaseClient
+    .from('players')
+    .select('id,name,number,position,status,goals,assists,photo_url');
+
+  if (error) {
+    grid.textContent = 'Не удалось загрузить состав: ' + error.message;
+    console.error(error);
+    return;
+  }
+
+  const players = (data || []).filter(player =>
+    ['Основной состав', 'Запас'].includes(player.status)
+  );
+
+  grid.replaceChildren();
+
+  if (!players.length) {
+    grid.textContent = 'Состав пока не добавлен.';
+    return;
+  }
+
+  players.sort((a, b) => {
+    const order = {'Основной состав': 0, 'Запас': 1};
+    return (order[a.status] ?? 2) - (order[b.status] ?? 2);
+  });
+
+  players.forEach(player => {
+    const card = document.createElement('article');
+    card.className = 'player-card roster-player';
+
+    const number = document.createElement('div');
+    number.className = 'player-number';
+    number.textContent = player.number ?? '';
+
+    const role = document.createElement('div');
+    role.className = 'player-role';
+    role.textContent = player.status ?? '';
+
+    const info = document.createElement('div');
+    info.className = 'player-info';
+
+    const name = document.createElement('h3');
+    name.textContent = player.name ?? '';
+
+    const position = document.createElement('span');
+    position.textContent = player.position ?? '';
+
+    const arrow = document.createElement('div');
+    arrow.className = 'player-arrow';
+    arrow.textContent = '↗';
+
+    info.append(name, position);
+    card.append(number, role, info, arrow);
+    grid.append(card);
+  });
+}
+
+loadRoster();
+</script>
+
+</body>
+</html>
 </script>
 </body>
 </html>
