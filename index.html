@@ -170,8 +170,8 @@ async function loadRoster() {
   }
 
 const players = (data || []).filter(p =>
-    ['В составе', 'Основной состав', 'Запас'].includes(p.status)
-);
+    ['Активный', 'В составе', 'Основной состав', 'Запас'].includes(p.status)
+  );
 
   grid.replaceChildren();
 
